@@ -338,14 +338,34 @@
     if(!SHEET_URL){ finalize(); return; }
 
     btn.classList.add('loading'); btn.disabled=true; btn.textContent='Enviando...';
-    fetch(SHEET_URL,{ method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(payload) })
-      .then(()=>finalize())
-      .catch(()=>{
-        btn.classList.remove('loading');
-        document.getElementById('error-txt').textContent='No se pudo enviar la reserva. Revisá tu conexión y probá de nuevo.';
-        document.getElementById('errorbox').classList.add('show');
-        updateCTA();
-      });
+
+    // Envío vía formulario oculto -> iframe. Evita CORS por completo.
+    var iframe = document.getElementById('hidden-sender');
+    if(!iframe){
+      iframe = document.createElement('iframe');
+      iframe.name = 'hidden-sender';
+      iframe.id = 'hidden-sender';
+      iframe.style.display = 'none';
+      document.body.appendChild(iframe);
+    }
+    var form = document.createElement('form');
+    form.method = 'POST';
+    form.action = SHEET_URL;
+    form.target = 'hidden-sender';
+    Object.keys(payload).forEach(function(k){
+      var inp = document.createElement('input');
+      inp.type = 'hidden'; inp.name = k; inp.value = payload[k];
+      form.appendChild(inp);
+    });
+    document.body.appendChild(form);
+
+    var done = false;
+    var complete = function(){ if(done) return; done = true; finalize(); };
+    iframe.onload = complete;
+    form.submit();
+    // Fallback: si el iframe no dispara onload, confirmamos igual tras 2.5s
+    setTimeout(complete, 2500);
+    setTimeout(function(){ if(form.parentNode) form.parentNode.removeChild(form); }, 3000);
   });
 
   buildGrid();
